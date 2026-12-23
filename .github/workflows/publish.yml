@@ -9,10 +9,17 @@ on:
     # after 17:37 posts. Works whether GitHub is on time or hours late.
     - cron: "37 8-17 * * *"
     - cron: "7 9-17 * * *"
+    # Morning Instagram Story (re-post of yesterday's story image), due 08:30 Bucharest:
+    # runs 07:07-10:37 Bucharest; the first one after 08:30 posts it.
+    - cron: "7,37 5-8 * * *"
   workflow_dispatch:
     inputs:
       story_number:
         description: "Story number to publish (leave empty = today's story)"
+        required: false
+        default: ""
+      ig_story_number:
+        description: "Morning Instagram Story to publish, by story number (e.g. 72). Empty = whatever is due"
         required: false
         default: ""
       dry_run:
@@ -42,12 +49,29 @@ jobs:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run || 'false' }}
         run: python3 publish.py
 
+      - name: Publish morning Instagram Story
+        if: ${{ always() && !(github.event_name == 'workflow_dispatch' && github.event.inputs.story_number != '' && github.event.inputs.ig_story_number == '') }}
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: "17841424464874525"
+          IG_STORY_NUMBER: ${{ github.event.inputs.ig_story_number }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run || 'false' }}
+        run: python3 publish_ig_story.py
+
       - name: Save posting log
+        if: always()
         run: |
+          git config user.name "iliaCollections bot"
+          git config user.email "actions@github.com"
           if [ -n "$(git status --porcelain posted.json)" ]; then
-            git config user.name "iliaCollections bot"
-            git config user.email "actions@github.com"
             git add posted.json
             git commit -m "Posted story $(python3 -c 'import json;print(max(json.load(open("posted.json"))))')"
+          fi
+          if [ -n "$(git status --porcelain posted_ig_stories.json)" ]; then
+            git add posted_ig_stories.json
+            git commit -m "Posted morning Instagram Story"
+          fi
+          if [ -n "$(git log origin/main..HEAD --oneline)" ]; then
+            git pull --rebase
             git push
           fi
