@@ -18,6 +18,10 @@ on:
         description: "Story number to publish (leave empty = today's story)"
         required: false
         default: ""
+      reel_id:
+        description: "Reel to publish (e.g. R03). Empty = whatever reel is due now"
+        required: false
+        default: ""
       ig_story_number:
         description: "Morning Instagram Story to publish, by story number (e.g. 72). Empty = whatever is due"
         required: false
@@ -50,13 +54,22 @@ jobs:
         run: python3 publish.py
 
       - name: Publish morning Instagram Story
-        if: ${{ always() && !(github.event_name == 'workflow_dispatch' && github.event.inputs.story_number != '' && github.event.inputs.ig_story_number == '') }}
+        if: ${{ always() && !(github.event_name == 'workflow_dispatch' && github.event.inputs.story_number != '' && github.event.inputs.ig_story_number == '') && !(github.event_name == 'workflow_dispatch' && github.event.inputs.reel_id != '' && github.event.inputs.ig_story_number == '') }}
         env:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           IG_USER_ID: "17841424464874525"
           IG_STORY_NUMBER: ${{ github.event.inputs.ig_story_number }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run || 'false' }}
         run: python3 publish_ig_story.py
+
+      - name: Publish reel
+        if: ${{ always() && !(github.event_name == 'workflow_dispatch' && (github.event.inputs.story_number != '' || github.event.inputs.ig_story_number != '') && github.event.inputs.reel_id == '') }}
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: "17841424464874525"
+          REEL_ID: ${{ github.event.inputs.reel_id }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run || 'false' }}
+        run: python3 publish_reel.py
 
       - name: Save posting log
         if: always()
@@ -70,6 +83,10 @@ jobs:
           if [ -n "$(git status --porcelain posted_ig_stories.json)" ]; then
             git add posted_ig_stories.json
             git commit -m "Posted morning Instagram Story"
+          fi
+          if [ -n "$(git status --porcelain posted_reels.json)" ]; then
+            git add posted_reels.json
+            git commit -m "Posted reel"
           fi
           if [ -n "$(git log origin/main..HEAD --oneline)" ]; then
             git pull --rebase
