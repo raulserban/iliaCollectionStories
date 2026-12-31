@@ -15,5 +15,5 @@ jobs:
       - env:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           IG_USER_ID: "17841424464874525"
-          MODE: check
+          MODE: publish
         run: python3 newyear2027/publish.py
